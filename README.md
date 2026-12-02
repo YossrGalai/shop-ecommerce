@@ -1,105 +1,114 @@
-# shop-ecommerce
+# Shop E‑Commerce
 
-Site e-commerce minimaliste servant de **dépôt cible** à l'agent Git piloté par Slack (voir le contrat d'équipe).
-Backend **FastAPI + SQLite + JWT**, frontend **React + Vite**.
+## Overview
 
-## Structure
+This repository contains a minimal e‑commerce demo built with a **FastAPI** backend and a **React** frontend powered by **Vite**.  The backend exposes a small REST API for managing products, carts, orders and user authentication.  The frontend is a single‑page application that consumes that API and provides a simple UI for browsing products, adding them to a cart and checking out.
+
+## Project Structure
 
 ```
-shop-ecommerce/
-├─ backend/
-│  ├─ app/
-│  │  ├─ main.py       app FastAPI, CORS, routeurs
-│  │  ├─ db.py         SQLite, schéma, données de départ
-│  │  ├─ deps.py       JWT, hash des mots de passe, get_current_user, require_admin
-│  │  ├─ products.py   P1  catalogue
-│  │  ├─ cart.py       P2  panier
-│  │  ├─ orders.py     P2  commandes
-│  │  ├─ auth.py       P3  inscription / connexion
-│  │  └─ admin.py      P3  statistiques
-│  ├─ tests/           pytest (un fichier par domaine)
-│  ├─ requirements.txt
-│  └─ .env.example
-├─ frontend/src/pages/ Products, Cart, Orders, Login, Admin (.jsx)
-├─ pytest.ini          permet de lancer `pytest -q` depuis la racine (TEST_COMMAND de l'agent)
-└─ .github/workflows/ci.yml
+├── backend/          # FastAPI application
+│   ├── app/
+│   │   ├── main.py          # Application entry point
+│   │   ├── products.py      # Product CRUD endpoints
+│   │   ├── auth.py          # Authentication routes
+│   │   ├── cart.py          # Cart management
+│   │   ├── orders.py        # Order handling
+│   │   ├── admin.py         # Admin‑only routes
+│   │   ├── db.py            # SQLite connection helpers
+│   │   └── deps.py          # Dependency helpers
+│   └── requirements.txt
+├── frontend/         # Vite + React SPA
+│   ├── src/
+│   │   ├── App.jsx
+│   │   ├── main.jsx
+│   │   ├── pages/
+│   │   │   ├── Products.jsx
+│   │   │   ├── Cart.jsx
+│   │   │   ├── Orders.jsx
+│   │   │   ├── Login.jsx
+│   │   │   └── Admin.jsx
+│   │   ├── components/
+│   │   │   ├── Toast.jsx
+│   │   │   └── ui.jsx
+│   │   ├── api.js
+│   │   ├── utils.js
+│   │   └── styles.css
+│   ├── index.html
+│   ├── package.json
+│   └── vite.config.js
+└── README.md
 ```
 
-## Lancer en local
+## Installation
 
-**Backend** (Python 3.11+) :
+### Backend
 
 ```bash
-python -m venv .venv && source .venv/bin/activate     # Windows : .venv\Scripts\activate
-pip install -r backend/requirements.txt
-cp backend/.env.example backend/.env                  # puis éditer SECRET_KEY, ADMIN_PASSWORD
-cd backend && uvicorn app.main:app --reload           # http://127.0.0.1:8000/docs
+cd backend
+pip install -r requirements.txt
 ```
 
-**Frontend** (Node 18+) :
+The backend uses a SQLite database.  On first run the database tables are created automatically via `init_db()` in `app/main.py`.
+
+### Frontend
 
 ```bash
-cd frontend && npm install && npm run dev             # http://localhost:5173 (proxy /api -> :8000)
+cd frontend
+npm install
 ```
 
-Le compte admin est créé au démarrage à partir de `ADMIN_EMAIL` / `ADMIN_PASSWORD` du `.env`.
-Les utilisateurs créés via « Inscription » ont le rôle `user`.
+## Running the Application
 
-## Tests
+1. **Start the backend** (default port `8000`):
+   ```bash
+   cd backend
+   uvicorn app.main:app --reload
+   ```
 
-Depuis la racine du dépôt (c'est la commande utilisée par l'agent : `TEST_COMMAND=pytest -q`) :
+2. **Start the frontend** (default port `5173`):
+   ```bash
+   cd frontend
+   npm run dev
+   ```
+
+The frontend is configured to allow CORS from `http://localhost:5173`.
+
+## API Endpoints
+
+All API routes are prefixed with `/api`.
+
+| Method | Path | Description |
+|--------|------|-------------|
+| `GET` | `/api/health` | Health check – returns `{"status": "ok"}` |
+| `GET` | `/api/products` | List products. Supports optional query params `q` (search) and `category`. |
+| `GET` | `/api/products/{product_id}` | Retrieve a single product by ID. |
+| `POST` | `/api/products` | Create a new product. Requires admin authentication. |
+| `GET` | `/api/cart` | Retrieve current user’s cart. |
+| `POST` | `/api/cart` | Add an item to the cart. |
+| `POST` | `/api/orders` | Create an order from the current cart. |
+| `GET` | `/api/admin/...` | Admin‑only routes (see `admin.py`). |
+| `POST` | `/api/auth/login` | User login – returns a JWT token. |
+| `POST` | `/api/auth/register` | User registration. |
+
+> **Note**: Authentication is handled via JWT tokens.  The frontend stores the token in local storage and attaches it to subsequent requests.
+
+## Development Notes
+
+* The backend uses `asynccontextmanager` to initialise the SQLite database on startup.
+* CORS is configured to allow requests from the Vite dev server.
+* The frontend uses React functional components and the Context API for global state.
+
+## Testing
+
+Run the test suite from the repository root:
 
 ```bash
-pytest -q
+pytest
 ```
 
-## API
+The tests cover both backend API endpoints and frontend utilities.
 
-| Méthode | Route | Accès | Description |
-|---|---|---|---|
-| GET | `/api/products?q=&category=` | public | liste / recherche |
-| GET | `/api/products/{id}` | public | détail |
-| POST | `/api/products` | admin | créer un produit |
-| POST | `/api/auth/register` | public | `{email, password}` → `{id, email, role}` |
-| POST | `/api/auth/login` | public | → `{access_token, token_type}` |
-| GET | `/api/auth/me` | connecté | `{id, email, role}` |
-| GET | `/api/cart` | connecté | `{items, total}` |
-| POST | `/api/cart/items` | connecté | `{product_id, quantity}` |
-| DELETE | `/api/cart/items/{product_id}` | connecté | retire une ligne |
-| POST | `/api/orders` | connecté | transforme le panier en commande |
-| GET | `/api/orders` | connecté | historique |
-| GET | `/api/admin/stats` | admin | `{users, products, orders, revenue}` |
+---
 
-Produit : `{ "id", "name", "price", "description", "category" }`.
-Commande : `{ "id", "items": [...], "total", "status": "created", "created_at" }`.
-
-## Failles de démonstration (scénario 1 du contrat)
-
-Le code livré est **sain**. Pour la démo de `/agent audit`, chacun plante sa faille sur une branche
-(ou directement avant la démo), puis la liste ici. Exemples prêts à coller :
-
-1. **SQL injection** (`backend/app/products.py`, dans `list_products`) — remplacer le bloc `if q:` par :
-   ```python
-   if q:
-       sql += " AND name LIKE '%" + q + "%'"
-   ```
-2. **XSS** (`frontend/src/pages/Products.jsx`) — remplacer `<p>{p.description}</p>` par :
-   ```jsx
-   <p dangerouslySetInnerHTML={{ __html: p.description }} />
-   ```
-3. **Secret exposé** (`backend/app/main.py`) — ajouter en haut du fichier :
-   ```python
-   PAYMENT_API_KEY = "demo_9f8e7d6c5b4a39281706"
-   ```
-
-Failles plantées (à remplir) :
-
-- [ ] SQL injection : `backend/app/products.py`
-- [ ] XSS : `frontend/src/pages/Products.jsx`
-- [ ] Secret : `backend/app/main.py`
-
-## Règles de l'équipe
-
-- Branches `feature/<nom>`, Pull Request vers `main`, jamais de push direct sur `main`.
-- Les secrets restent dans `backend/.env` (ignoré par git).
-- Les branches créées par l'agent s'appellent `agent/<task_id>-<slug>`.
+**Author**: The Shop E‑Commerce team
