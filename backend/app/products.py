@@ -18,16 +18,17 @@ class ProductIn(BaseModel):
 
 @router.get("")
 def list_products(q: str | None = None, category: str | None = None, db: sqlite3.Connection = Depends(get_db)):
-    sql = "SELECT id, name, price, description, category FROM products WHERE 1=1"
+    where = ""
     params: list = []
     if q:
-        sql += " AND name LIKE ?"
-        params.append(f"%{q}%")
+        where += " AND name LIKE '%" + q + "%'"
     if category:
-        sql += " AND category = ?"
+        where += " AND category = ?"
         params.append(category)
-    sql += " ORDER BY id"
-    return [dict(r) for r in db.execute(sql, params).fetchall()]
+    rows = db.execute(
+        "SELECT id, name, price, description, category FROM products WHERE 1=1" + where + " ORDER BY id", params
+    ).fetchall()
+    return [dict(r) for r in rows]
 
 
 @router.get("/{product_id}")
@@ -48,3 +49,4 @@ def create_product(body: ProductIn, db: sqlite3.Connection = Depends(get_db), _a
     )
     db.commit()
     return {"id": cur.lastrowid, **body.model_dump()}
+
